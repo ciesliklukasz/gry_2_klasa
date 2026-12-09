@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mistrz Liczb i Temperatury - Sprawdzian dla 2. klasy</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Przyjazna, zaokrąglona czcionka dla dzieci -->
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Nunito', sans-serif;
+            background: linear-gradient(135deg, #e0f2fe 0%, #fef9c3 50%, #fce7f3 100%);
+            min-height: 100vh;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Stylizacja przycisków w stylu gry (efekt 3D / bąbelkowy) */
+        .game-btn {
+            transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.2s ease;
+            box-shadow: 0 6px 0 rgba(0, 0, 0, 0.15);
+        }
+        .game-btn:active:not(:disabled) {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.15);
+        }
+        .game-btn:disabled {
+            opacity: 0.75;
+            cursor: not-allowed;
+        }
+
+        /* Animacje */
+        @keyframes popIn {
+            0% { transform: scale(0.85); opacity: 0; }
+            70% { transform: scale(1.03); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        .animate-float {
+            animation: float 3s ease-in-out infinite;
+        }
+
+        /* Ukrycie strzałek w input type="number" */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center p-3 sm:p-6">
+
+    <!-- Główny kontener gry -->
+    <div id="app" class="w-full max-w-2xl bg-white/95 backdrop-blur-sm rounded-3xl shadow-2xl border-4 border-sky-200 overflow-hidden relative">
+        
+        <!-- Górny pasek narzędzi (Dźwięk i Tytuł) -->
+        <header class="bg-sky-500 text-white px-4 py-3 sm:px-6 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <span class="text-2xl sm:text-3xl">🎓</span>
+                <h1 class="font-extrabold text-lg sm:text-xl tracking-wide">Klasa 2: Liczby i Temperatura</h1>
+            </div>
+            <button id="sound-toggle" onclick="toggleSound()" class="bg-sky-600 hover:bg-sky-700 p-2 rounded-xl text-xl transition" title="Włącz/Wyłącz dźwięk">
+                🔊
+            </button>
+        </header>
+
+        <!-- EKRAN STARTOWY -->
+        <section id="start-screen" class="p-6 sm:p-10 text-center flex flex-col items-center gap-6 animate-pop">
+            <div class="text-6xl sm:text-7xl animate-float">🚀🌡️🔢</div>
+            <div>
+                <h2 class="text-2xl sm:text-4xl font-black text-slate-800 mb-3">Witaj na sprawdzianie!</h2>
+                <p class="text-slate-600 text-base sm:text-lg font-semibold max-w-md mx-auto">
+                    Czeka na Ciebie <span class="text-sky-600 font-extrabold">10 losowych zadań</span> z zapisywania liczb od 0 do 100 oraz odczytywania temperatury z termometru.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-md text-left">
+                <div class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-3 flex items-center gap-3">
+                    <span class="text-3xl">💯</span>
+                    <div>
+                        <div class="font-extrabold text-amber-900 text-sm">Liczby 0–100</div>
+                        <div class="text-xs text-amber-700 font-semibold">Zapisywanie cyframi</div>
+                    </div>
+                </div>
+                <div class="bg-rose-50 border-2 border-rose-200 rounded-2xl p-3 flex items-center gap-3">
+                    <span class="text-3xl">🌡️</span>
+                    <div>
+                        <div class="font-extrabold text-rose-900 text-sm">Temperatura</div>
+                        <div class="text-xs text-rose-700 font-semibold">Odczyt i zapis w °C</div>
+                    </div>
+                </div>
+            </div>
+
+            <button onclick="startGame()" class="game-btn w-full max-w-xs bg-emerald-500 hover:bg-emerald-400 text-white font-black text-xl sm:text-2xl py-4 px-8 rounded-2xl border-b-4 border-emerald-700 mt-2">
+                Zaczynamy! 🎮
+            </button>
+        </section>
+
+        <!-- EKRAN GRY -->
+        <section id="game-screen" class="hidden p-4 sm:p-8 flex flex-col gap-5">
+            <!-- Pasek postępu i wynik -->
+            <div class="flex flex-col gap-2">
+                <div class="flex justify-between items-center text-sm sm:text-base font-extrabold text-slate-600">
+                    <span id="question-counter" class="bg-sky-100 text-sky-800 px-3 py-1 rounded-full">Pytanie 1 z 10</span>
+                    <span id="score-counter" class="bg-amber-100 text-amber-800 px-3 py-1 rounded-full">⭐ Punkty: 0</span>
+                </div>
+                <div class="w-full bg-slate-200 h-4 rounded-full overflow-hidden p-0.5">
+                    <div id="progress-bar" class="bg-gradient-to-r from-sky-400 to-emerald-400 h-full rounded-full transition-all duration-500" style="width: 10%"></div>
+                </div>
+            </div>
+
+            <!-- Karta pytania -->
+            <div id="question-card" class="bg-slate-50 border-2 border-slate-200 rounded-3xl p-4 sm:p-6 flex flex-col items-center text-center gap-4">
+                <span id="category-badge" class="text-xs font-extrabold uppercase tracking-wider px-3 py-1 rounded-full bg-indigo-100 text-indigo-700">
+                    Kategoria
+                </span>
+                
+                <h3 id="question-text" class="text-xl sm:text-2xl font-black text-slate-800 leading-snug">
+                    Treść pytania...
+                </h3>
+
+                <!-- Miejsce na termometr SVG (pokazywane tylko przy pytaniach z termometrem) -->
+                <div id="thermometer-container" class="hidden my-1 flex justify-center w-full">
+                    <!-- SVG generowane dynamicznie w JS -->
+                </div>
+
+                <!-- Obszar odpowiedzi: Wpisywanie tekstu/liczby -->
+                <div id="input-area" class="hidden w-full max-w-xs flex flex-col gap-3 mt-2">
+                    <div class="flex items-center justify-center gap-2">
+                        <input type="number" id="answer-input" inputmode="numeric" placeholder="?" 
+                               class="w-36 text-center text-3xl sm:text-4xl font-black text-slate-800 bg-white border-4 border-sky-300 focus:border-sky-500 focus:outline-none rounded-2xl py-3 px-4 shadow-inner">
+                        <span id="input-unit" class="hidden text-3xl font-black text-slate-600">°C</span>
+                    </div>
+                    <button id="submit-input-btn" onclick="checkInputAnswer()" class="game-btn bg-sky-500 hover:bg-sky-400 text-white font-extrabold text-lg sm:text-xl py-3 px-6 rounded-2xl border-b-4 border-sky-700">
+                        Sprawdź odpowiedź ✔️
+                    </button>
+                </div>
+
+                <!-- Obszar odpowiedzi: Wybór wielokrotny (4 kafelki) -->
+                <div id="choices-area" class="hidden grid grid-cols-2 gap-3 w-full max-w-md mt-2">
+                    <!-- Przyciski generowane w JS -->
+                </div>
+            </div>
+
+            <!-- Panel informacji zwrotnej (Feedback) -->
+            <div id="feedback-box" class="hidden rounded-2xl p-4 border-2 flex flex-col sm:flex-row items-center justify-between gap-4 animate-pop">
+                <div class="flex items-center gap-3 text-center sm:text-left">
+                    <span id="feedback-icon" class="text-4xl">🎉</span>
+                    <div>
+                        <div id="feedback-title" class="font-black text-lg sm:text-xl">Świetnie!</div>
+                        <div id="feedback-desc" class="font-semibold text-sm sm:text-base">Poprawna odpowiedź.</div>
+                    </div>
+                </div>
+                <button id="next-btn" onclick="nextQuestion()" class="game-btn w-full sm:w-auto bg-indigo-500 hover:bg-indigo-400 text-white font-extrabold text-lg py-3 px-6 rounded-2xl border-b-4 border-indigo-700 shrink-0">
+                    Dalej ➡️
+                </button>
+            </div>
+        </section>
+
+        <!-- EKRAN KOŃCOWY -->
+        <section id="end-screen" class="hidden p-6 sm:p-10 text-center flex flex-col items-center gap-6 animate-pop">
+            <div id="end-trophy" class="text-7xl sm:text-8xl animate-float">🏆</div>
+            <div>
+                <h2 id="end-title" class="text-3xl sm:text-4xl font-black text-slate-800 mb-2">Brawo!</h2>
+                <p id="end-subtitle" class="text-slate-600 text-base sm:text-lg font-bold">Ukończyłeś sprawdzian!</p>
+            </div>
+
+            <!-- Wynik i gwiazdki -->
+            <div class="bg-amber-50 border-4 border-amber-200 rounded-3xl p-6 w-full max-w-sm flex flex-col items-center gap-2">
+                <div class="text-sm font-extrabold uppercase tracking-wider text-amber-700">Twój wynik</div>
+                <div id="final-score" class="text-5xl font-black text-amber-600">8 / 10</div>
+                <div id="final-stars" class="text-3xl tracking-widest mt-1">⭐⭐⭐</div>
+            </div>
+
+            <button onclick="startGame()" class="game-btn w-full max-w-xs bg-emerald-500 hover:bg-emerald-400 text-white font-black text-xl py-4 px-8 rounded-2xl border-b-4 border-emerald-700">
+                Zagraj jeszcze raz 🔄
+            </button>
+        </section>
+
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. PULA PYTAŃ (24 różnorodne zadania)
+        // ==========================================
+        const questionPool = [
+            // --- DZIAŁ 1: LICZBY OD 0 DO 100 (WPISYWANIE) ---
+            {
+                category: "Liczby 0–100",
+                type: "input",
+                text: "Zapisz za pomocą cyfr liczbę: sześćdziesiąt cztery",
+                answer: 64,
+                unit: "",
+                explanation: "Sześćdziesiąt cztery to 6 dziesiątek i 4 jedności, czyli 64."
+            },
+            {
+                category: "Liczby 0–100",
+                type: "input",
+                text: "Zapisz za pomocą cyfr liczbę: sto",
+                answer: 100,
+                unit: "",
+                explanation: "Sto zapisujemy jako 1 i dwa zera, czyli 100."
+            },
+            {
+                category: "Liczby 0–100",
+                type: "input",
+                text: "Zapisz za pomocą cyfr liczbę: dwadzieścia dziewięć",
+                answer: 29,
+                unit: "",
+                explanation: "Dwadzieścia dziewięć to 2 dziesiątki i 9 jedności, czyli 29."
+            },
+            {
+                category: "Liczby 0–100",
+                type: "input",
+                text: "Zapisz za pomocą cyfr liczbę: osiemdziesiąt siedem",
+                answer: 87,
+                unit: "",
+                explanation: "Osiemdziesiąt siedem zapisujemy jako 87."
+            },
+            {
+                category: "Liczby 0–100",
+                type: "input",
+                text: "Zapisz za pomocą cyfr liczbę: pięćdziesiąt jeden",
+                answer: 51,
+                unit: "",
+                explanation: "Pięćdziesiąt jeden to 5 dziesiątek i 1 jedność, czyli 51."
+            },
+            {
+                category: "Liczby 0–100",
+                type: "input",
+                text: "Zapisz za pomocą cyfr liczbę: dziewiętnaście",
+                answer: 19,
+                unit: "",
+                explanation: "Dziewiętnaście zapisujemy jako 19."
+            },
+            {
+                category: "Liczby 0–100",
+                type: "input",
+                text: "Zapisz za pomocą cyfr liczbę: zero",
+                answer: 0,
+                unit: "",
+                explanation: "Zero zapisujemy cyfrą 0."
+            },
+            {
+                category: "Liczby 0–100",
+                type: "input",
+                text: "Zapisz za pomocą cyfr liczbę: dziewięćdziesiąt trzy",
+                answer: 93,
+                unit: "",
+                explanation: "Dziewięćdziesiąt trzy to 9 dziesiątek i 3 jedności, czyli 93."
+            },
+
+            // --- DZIAŁ 1: LICZBY OD 0 DO 100 (WYBÓR) ---
+            {
+                category: "Liczby 0–100",
+                type: "choice",
+                text: "Która liczba to: siedemdziesiąt pięć?",
+                options: ["57", "75", "705", "65"],
+                answer: "75",
+                explanation: "Siedemdziesiąt pięć to 7 dziesiątek i 5 jedności, czyli 75."
+            },
+            {
+                category: "Liczby 0–100",
+                type: "choice",
+                text: "Która liczba to: czterdzieści osiem?",
+                options: ["48", "84", "408", "38"],
+                answer: "48",
+                explanation: "Czterdzieści osiem zapisujemy jako 48."
+            },
+            {
+                category: "Liczby 0–100",
+                type: "choice",
+                text: "Która liczba to: trzydzieści dwa?",
+                options: ["23", "302", "32", "42"],
+                answer: "32",
+                explanation: "Trzydzieści dwa to 3 dziesiątki i 2 jedności, czyli 32."
+            },
+            {
+                category: "Liczby 0–100",
+                type: "choice",
+                text: "Która liczba to: jedenaście?",
+                options: ["10", "11", "12", "21"],
+                answer: "11",
+                explanation: "Jedenaście zapisujemy jako dwie jedynki obok siebie: 11."
+            },
+
+            // --- DZIAŁ 2: TEMPERATURA - ODCZYT Z TERMOMETRU (WYBÓR) ---
+            {
+                category: "Temperatura",
+                type: "choice",
+                text: "Odczytaj temperaturę z termometru:",
+                thermometerTemp: 22,
+                options: ["22°C", "20°C", "18°C", "25°C"],
+                answer: "22°C",
+                explanation: "Czerwony słupek sięga jedną kreskę (2 stopnie) powyżej 20°C, czyli wskazuje 22°C."
+            },
+            {
+                category: "Temperatura",
+                type: "choice",
+                text: "Odczytaj temperaturę z termometru:",
+                thermometerTemp: 0,
+                options: ["10°C", "-5°C", "0°C", "5°C"],
+                answer: "0°C",
+                explanation: "Słupek zatrzymuje się dokładnie na kresce z liczbą 0, czyli jest 0°C."
+            },
+            {
+                category: "Temperatura",
+                type: "choice",
+                text: "Odczytaj temperaturę z termometru:",
+                thermometerTemp: 30,
+                options: ["20°C", "30°C", "35°C", "28°C"],
+                answer: "30°C",
+                explanation: "Czerwony słupek wskazuje dokładnie 30°C."
+            },
+            {
+                category: "Temperatura",
+                type: "choice",
+                text: "Odczytaj temperaturę z termometru:",
+                thermometerTemp: -5,
+                options: ["5°C", "-5°C", "-10°C", "0°C"],
+                answer: "-5°C",
+                explanation: "Niebieski słupek jest poniżej zera, w połowie drogi do -10°C, czyli wskazuje -5°C."
+            },
+            {
+                category: "Temperatura",
+                type: "choice",
+                text: "Odczytaj temperaturę z termometru:",
+                thermometerTemp: 15,
+                options: ["15°C", "10°C", "20°C", "5°C"],
+                answer: "15°C",
+                explanation: "Czerwony słupek jest w połowie między 10°C a 20°C, czyli wskazuje 15°C."
+            },
+            {
+                category: "Temperatura",
+                type: "choice",
+                text: "Odczytaj temperaturę z termometru:",
+                thermometerTemp: -2,
+                options: ["-2°C", "2°C", "-8°C", "-5°C"],
+                answer: "-2°C",
+                explanation: "Niebieski słupek jest jedną kreskę (2 stopnie) poniżej 0°C, czyli wskazuje -2°C."
+            },
+
+            // --- DZIAŁ 2: TEMPERATURA - ODCZYT Z TERMOMETRU (WPISYWANIE) ---
+            {
+                category: "Temperatura",
+                type: "input",
+                text: "Spójrz na termometr i wpisz wskazywaną temperaturę:",
+                thermometerTemp: 25,
+                answer: 25,
+                unit: "°C",
+                explanation: "Czerwony słupek jest w połowie między 20 a 30, czyli wskazuje 25°C."
+            },
+            {
+                category: "Temperatura",
+                type: "input",
+                text: "Spójrz na termometr i wpisz wskazywaną temperaturę:",
+                thermometerTemp: 10,
+                answer: 10,
+                unit: "°C",
+                explanation: "Słupek sięga dokładnie do kreski 10, czyli jest 10°C."
+            },
+
+            // --- DZIAŁ 2: TEMPERATURA - ZAPISYWANIE SŁOWNE ---
+            {
+                category: "Temperatura",
+                type: "input",
+                text: "Zapisz temperaturę za pomocą liczby: osiemnaście stopni Celsjusza",
+                answer: 18,
+                unit: "°C",
+                explanation: "Osiemnaście stopni Celsjusza zapisujemy jako 18°C."
+            },
+            {
+                category: "Temperatura",
+                type: "input",
+                text: "Zapisz temperaturę za pomocą liczby: cztery stopnie mrozu",
+                answer: -4,
+                unit: "°C",
+                explanation: "Mróz oznacza temperaturę poniżej zera (z minusem), więc 4 stopnie mrozu to -4°C."
+            },
+            {
+                category: "Temperatura",
+                type: "choice",
+                text: "Jak zapiszemy: siedem stopni mrozu?",
+                options: ["7°C", "-7°C", "17°C", "-17°C"],
+                answer: "-7°C",
+                explanation: "Temperatura mrozu jest ujemna (poniżej zera), dlatego piszemy -7°C."
+            },
+            {
+                category: "Temperatura",
+                type: "choice",
+                text: "Jak zapiszemy: dwadzieścia sześć stopni ciepła?",
+                options: ["-26°C", "26°C", "62°C", "16°C"],
+                answer: "26°C",
+                explanation: "Temperatura ciepła jest dodatnia, więc zapisujemy ją jako 26°C."
+            }
+        ];
+
+        // ==========================================
+        // 2. STAN GRY I ELEMENTY DOM
+        // ==========================================
+        let currentQuestions = [];
+        let currentIndex = 0;
+        let score = 0;
+        let soundEnabled = true;
+        let audioCtx = null;
+
+        const TOTAL_QUESTIONS = 10;
+
+        // ==========================================
+        // 3. DŹWIĘKI (Web Audio API - bez zewnętrznych plików)
+        // ==========================================
+        function playSound(type) {
+            if (!soundEnabled) return;
+            try {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                const now = audioCtx.currentTime;
+
+                if (type === 'correct') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(523.25, now); // C5
+                    osc.frequency.exponentialRampToValueAtTime(659.25, now + 0.1); // E5
+                    osc.frequency.exponentialRampToValueAtTime(783.99, now + 0.2); // G5
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+                    osc.start(now);
+                    osc.stop(now + 0.35);
+                } else if (type === 'wrong') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(220, now);
+                    osc.frequency.linearRampToValueAtTime(170, now + 0.25);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+                    osc.start(now);
+                    osc.stop(now + 0.3);
+                } else if (type === 'finish') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(523.25, now);
+                    osc.frequency.setValueAtTime(659.25, now + 0.12);
+                    osc.frequency.setValueAtTime(783.99, now + 0.24);
+                    osc.frequency.setValueAtTime(1046.50, now + 0.36);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.6);
+                    osc.start(now);
+                    osc.stop(now + 0.6);
+                }
+            } catch (e) {
+                // Ignoruj błędy audio, jeśli przeglądarka blokuje
+            }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('sound-toggle').textContent = soundEnabled ? '🔊' : '🔇';
+        }
+
+        // ==========================================
+        // 4. GENERATOR TERMOMETRU SVG
+        // ==========================================
+        function createThermometerSVG(temp) {
+            // Zakres termometru: od -10°C do 40°C (50 stopni)
+            const minTemp = -10;
+            const maxTemp = 40;
+            const topY = 25;
+            const bottomY = 225; // wysokość skali = 200px (4px na 1 stopień)
+            const pxPerDeg = (bottomY - topY) / (maxTemp - minTemp);
+
+            // Pozycja Y dla aktualnej temperatury
+            const clampedTemp = Math.max(minTemp, Math.min(maxTemp, temp));
+            const tempY = bottomY - (clampedTemp - minTemp) * pxPerDeg;
+
+            // Kolor słupka: niebieski dla <= 0, czerwony dla > 0
+            const fillColor = temp <= 0 ? '#3b82f6' : '#ef4444';
+            const bulbColor = temp <= 0 ? '#2563eb' : '#dc2626';
+
+            // Generowanie podziałki co 2 stopnie
+            let ticksHTML = '';
+            for (let t = minTemp; t <= maxTemp; t += 2) {
+                const y = bottomY - (t - minTemp) * pxPerDeg;
+                const isMajor = t % 10 === 0;
+                const isMid = t % 5 === 0 && !isMajor;
+
+                if (isMajor) {
+                    ticksHTML += `
+                        <line x1="65" y1="${y}" x2="82" y2="${y}" stroke="#334155" stroke-width="2.5" stroke-linecap="round"/>
+                        <text x="90" y="${y + 5}" font-family="Nunito, sans-serif" font-size="14" font-weight="800" fill="${t === 0 ? '#0284c7' : '#1e293b'}">${t}°C</text>
+                    `;
+                } else if (isMid) {
+                    ticksHTML += `
+                        <line x1="68" y1="${y}" x2="80" y2="${y}" stroke="#475569" stroke-width="2" stroke-linecap="round"/>
+                    `;
+                } else {
+                    ticksHTML += `
+                        <line x1="72" y1="${y}" x2="78" y2="${y}" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round"/>
+                    `;
+                }
+            }
+
+            // Wysokość słupka rtęci (od tempY do dołu zbiorniczka)
+            const mercuryHeight = 245 - tempY;
+
+            return `
+                <svg width="160" height="280" viewBox="0 0 160 280" class="drop-shadow-md">
+                    <!-- Tło obudowy termometru -->
+                    <rect x="35" y="10" width="90" height="260" rx="45" fill="#f8fafc" stroke="#cbd5e1" stroke-width="4"/>
+                    
+                    <!-- Rurka szklana -->
+                    <rect x="48" y="20" width="16" height="225" rx="8" fill="#e2e8f0" stroke="#94a3b8" stroke-width="2"/>
+                    
+                    <!-- Wypełnienie (słupek) -->
+                    <rect x="51" y="${tempY}" width="10" height="${mercuryHeight}" rx="5" fill="${fillColor}"/>
+                    
+                    <!-- Zbiorniczek na dole -->
+                    <circle cx="56" cy="245" r="16" fill="${bulbColor}" stroke="#94a3b8" stroke-width="2"/>
+                    <!-- Błysk na zbiorniczku -->
+                    <circle cx="51" cy="240" r="4" fill="#ffffff" opacity="0.5"/>
+
+                    <!-- Linia pomocnicza wskazująca dokładny poziom -->
+                    <line x1="42" y1="${tempY}" x2="68" y2="${tempY}" stroke="${bulbColor}" stroke-width="2" stroke-dasharray="3,2"/>
+
+                    <!-- Podziałka -->
+                    ${ticksHTML}
+                </svg>
+            `;
+        }
+
+        // ==========================================
+        // 5. LOGIKA GRY
+        // ==========================================
+        function shuffleArray(array) {
+            const copy = [...array];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        function startGame() {
+            // Losujemy 10 pytań z puli
+            currentQuestions = shuffleArray(questionPool).slice(0, TOTAL_QUESTIONS);
+            currentIndex = 0;
+            score = 0;
+
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('end-screen').classList.add('hidden');
+            document.getElementById('game-screen').classList.remove('hidden');
+
+            showQuestion();
+        }
+
+        function showQuestion() {
+            const q = currentQuestions[currentIndex];
+
+            // Aktualizacja paska postępu i liczników
+            document.getElementById('question-counter').textContent = `Pytanie ${currentIndex + 1} z ${TOTAL_QUESTIONS}`;
+            document.getElementById('score-counter').textContent = `⭐ Punkty: ${score}`;
+            const progressPercent = ((currentIndex + 1) / TOTAL_QUESTIONS) * 100;
+            document.getElementById('progress-bar').style.width = `${progressPercent}%`;
+
+            // Kategoria i treść
+            const badge = document.getElementById('category-badge');
+            badge.textContent = q.category;
+            if (q.category === "Temperatura") {
+                badge.className = "text-xs font-extrabold uppercase tracking-wider px-3 py-1 rounded-full bg-rose-100 text-rose-700";
+            } else {
+                badge.className = "text-xs font-extrabold uppercase tracking-wider px-3 py-1 rounded-full bg-amber-100 text-amber-800";
+            }
+
+            document.getElementById('question-text').textContent = q.text;
+
+            // Termometr
+            const thermoContainer = document.getElementById('thermometer-container');
+            if (q.thermometerTemp !== undefined) {
+                thermoContainer.innerHTML = createThermometerSVG(q.thermometerTemp);
+                thermoContainer.classList.remove('hidden');
+            } else {
+                thermoContainer.classList.add('hidden');
+                thermoContainer.innerHTML = '';
+            }
+
+            // Ukrycie feedbacku
+            document.getElementById('feedback-box').classList.add('hidden');
+
+            // Obsługa typu pytania
+            const inputArea = document.getElementById('input-area');
+            const choicesArea = document.getElementById('choices-area');
+
+            if (q.type === 'input') {
+                choicesArea.classList.add('hidden');
+                inputArea.classList.remove('hidden');
+
+                const inputEl = document.getElementById('answer-input');
+                inputEl.value = '';
+                inputEl.disabled = false;
+                document.getElementById('submit-input-btn').disabled = false;
+
+                const unitEl = document.getElementById('input-unit');
+                if (q.unit) {
+                    unitEl.textContent = q.unit;
+                    unitEl.classList.remove('hidden');
+                } else {
+                    unitEl.classList.add('hidden');
+                }
+
+                // Fokus na pole tekstowe (opóźniony lekko dla płynności)
+                setTimeout(() => inputEl.focus(), 100);
+            } else {
+                inputArea.classList.add('hidden');
+                choicesArea.classList.remove('hidden');
+                choicesArea.innerHTML = '';
+
+                // Mieszamy opcje odpowiedzi
+                const shuffledOptions = shuffleArray(q.options);
+                shuffledOptions.forEach(opt => {
+                    const btn = document.createElement('button');
+                    btn.className = "game-btn bg-white hover:bg-sky-50 text-slate-800 font-black text-xl sm:text-2xl py-4 px-3 rounded-2xl border-2 border-slate-300 border-b-4";
+                    btn.textContent = opt;
+                    btn.onclick = () => checkChoiceAnswer(opt, btn);
+                    choicesArea.appendChild(btn);
+                });
+            }
+        }
+
+        // Obsługa klawisza Enter w polu wpisywania
+        document.getElementById('answer-input').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter' && !this.disabled) {
+                checkInputAnswer();
+            }
+        });
+
+        function checkInputAnswer() {
+            const inputEl = document.getElementById('answer-input');
+            const rawVal = inputEl.value.trim();
+
+            if (rawVal === '') {
+                // Delikatne potrząśnięcie, jeśli puste
+                inputEl.classList.add('border-rose-400');
+                setTimeout(() => inputEl.classList.remove('border-rose-400'), 500);
+                return;
+            }
+
+            const userVal = parseInt(rawVal, 10);
+            const q = currentQuestions[currentIndex];
+            const isCorrect = userVal === q.answer;
+
+            inputEl.disabled = true;
+            document.getElementById('submit-input-btn').disabled = true;
+
+            showFeedback(isCorrect, q.explanation, `${q.answer}${q.unit}`);
+        }
+
+        function checkChoiceAnswer(selectedOpt, clickedBtn) {
+            const q = currentQuestions[currentIndex];
+            const isCorrect = selectedOpt === q.answer;
+
+            // Zablokowanie wszystkich przycisków i pokolorowanie
+            const buttons = document.getElementById('choices-area').querySelectorAll('button');
+            buttons.forEach(btn => {
+                btn.disabled = true;
+                if (btn.textContent === q.answer) {
+                    btn.classList.remove('bg-white', 'border-slate-300');
+                    btn.classList.add('bg-emerald-500', 'text-white', 'border-emerald-700');
+                } else if (btn === clickedBtn && !isCorrect) {
+                    btn.classList.remove('bg-white', 'border-slate-300');
+                    btn.classList.add('bg-rose-500', 'text-white', 'border-rose-700');
+                }
+            });
+
+            showFeedback(isCorrect, q.explanation, q.answer);
+        }
+
+        function showFeedback(isCorrect, explanation, correctAnswerText) {
+            const feedbackBox = document.getElementById('feedback-box');
+            const icon = document.getElementById('feedback-icon');
+            const title = document.getElementById('feedback-title');
+            const desc = document.getElementById('feedback-desc');
+
+            feedbackBox.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-300', 'bg-rose-50', 'border-rose-300');
+
+            if (isCorrect) {
+                score++;
+                document.getElementById('score-counter').textContent = `⭐ Punkty: ${score}`;
+                playSound('correct');
+
+                const praises = ["Świetnie!", "Brawo!", "Doskonale!", "Super robota!", "Znakomicie!"];
+                const randomPraise = praises[Math.floor(Math.random() * praises.length)];
+
+                feedbackBox.classList.add('bg-emerald-50', 'border-emerald-300');
+                icon.textContent = "🎉";
+                title.textContent = randomPraise;
+                title.className = "font-black text-lg sm:text-xl text-emerald-800";
+                desc.textContent = explanation;
+                desc.className = "font-semibold text-sm sm:text-base text-emerald-700";
+            } else {
+                playSound('wrong');
+
+                feedbackBox.classList.add('bg-rose-50', 'border-rose-300');
+                icon.textContent = "💡";
+                title.textContent = `Ups! Poprawna odpowiedź to: ${correctAnswerText}`;
+                title.className = "font-black text-lg sm:text-xl text-rose-800";
+                desc.textContent = explanation;
+                desc.className = "font-semibold text-sm sm:text-base text-rose-700";
+            }
+
+            // Zmiana tekstu przycisku na ostatnim pytaniu
+            const nextBtn = document.getElementById('next-btn');
+            nextBtn.textContent = currentIndex === TOTAL_QUESTIONS - 1 ? "Zobacz wynik 🏆" : "Dalej ➡️";
+        }
+
+        function nextQuestion() {
+            currentIndex++;
+            if (currentIndex < TOTAL_QUESTIONS) {
+                showQuestion();
+            } else {
+                showEndScreen();
+            }
+        }
+
+        function showEndScreen() {
+            playSound('finish');
+            document.getElementById('game-screen').classList.add('hidden');
+            document.getElementById('end-screen').classList.remove('hidden');
+
+            document.getElementById('final-score').textContent = `${score} / ${TOTAL_QUESTIONS}`;
+
+            const trophy = document.getElementById('end-trophy');
+            const title = document.getElementById('end-title');
+            const subtitle = document.getElementById('end-subtitle');
+            const stars = document.getElementById('final-stars');
+
+            if (score === 10) {
+                trophy.textContent = "🏆";
+                title.textContent = "Mistrzostwo Świata!";
+                subtitle.textContent = "Wszystkie zadania rozwiązane bezbłędnie!";
+                stars.textContent = "⭐⭐⭐⭐⭐";
+            } else if (score >= 8) {
+                trophy.textContent = "🥇";
+                title.textContent = "Wspaniały wynik!";
+                subtitle.textContent = "Świetnie radzisz sobie z liczbami i temperaturą!";
+                stars.textContent = "⭐⭐⭐⭐";
+            } else if (score >= 5) {
+                trophy.textContent = "🌟";
+                title.textContent = "Dobra robota!";
+                subtitle.textContent = "Poszło Ci całkiem nieźle. Spróbuj jeszcze raz, aby zdobyć więcej gwiazdek!";
+                stars.textContent = "⭐⭐⭐";
+            } else {
+                trophy.textContent = "💪";
+                title.textContent = "Nie poddawaj się!";
+                subtitle.textContent = "Trening czyni mistrza. Zagraj jeszcze raz!";
+                stars.textContent = "⭐⭐";
+            }
+        }
+    </script>
+</body>
+</html>
